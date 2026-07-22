@@ -1,0 +1,249 @@
+
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="UTF-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1.0, user-scalable=no">
+    <title>Interactive Kaleidoscope - cipollinaaaaa</title>
+    <style>
+        * { margin: 0; padding: 0; box-sizing: border-box; }
+
+        body {
+            display: flex;
+            flex-direction: column;
+            align-items: center;
+            min-height: 100vh;
+            background: radial-gradient(circle at center, #1a0b2e 0%, #000000 100%);
+            font-family: 'Courier New', monospace;
+            color: white;
+            padding: 20px;
+            overflow: hidden;
+            touch-action: none;
+        }
+
+        h1 {
+            font-size: 2rem;
+            margin-bottom: 5px;
+            text-shadow: 0 0 10px #ff00de, 0 0 20px #ff00de;
+            letter-spacing: 2px;
+            text-align: center;
+        }
+
+        .signature {
+            color: #00f3ff;
+            margin-bottom: 15px;
+            text-shadow: 0 0 10px #00f3ff;
+            font-size: 1rem;
+            text-align: center;
+        }
+
+        .controls {
+            display: flex;
+            gap: 15px;
+            margin-bottom: 15px;
+            align-items: center;
+            flex-wrap: wrap;
+            justify-content: center;
+        }
+
+        button {
+            background: transparent;
+            border: 2px solid #00f3ff;
+            color: #00f3ff;
+            padding: 8px 20px;
+            font-family: 'Courier New', monospace;
+            font-size: 0.9rem;
+            cursor: pointer;
+            border-radius: 5px;
+            transition: all 0.3s;
+            text-transform: uppercase;
+        }
+
+        button:hover {
+            background: #00f3ff;
+            color: #000;
+            box-shadow: 0 0 15px #00f3ff;
+        }
+
+        /* Estilo especial para el botón de guardar */
+        #saveBtn {
+            border-color: #ff00de;
+            color: #ff00de;
+        }
+        #saveBtn:hover {
+            background: #ff00de;
+            color: #fff;
+            box-shadow: 0 0 15px #ff00de;
+        }
+
+        .slider-container {
+            display: flex;
+            align-items: center;
+            gap: 10px;
+            color: #00f3ff;
+            font-size: 0.9rem;
+        }
+
+        input[type="range"] {
+            accent-color: #ff00de;
+        }
+
+        canvas {
+            border: 3px solid #ff00de;
+            box-shadow: 0 0 25px rgba(255, 0, 222, 0.4);
+            cursor: crosshair;
+            background: #050510;
+            border-radius: 50%;
+            max-width: 90vw;
+            max-height: 90vw;
+        }
+
+        .info {
+            margin-top: 15px;
+            text-align: center;
+            color: #aaa;
+            font-size: 0.85rem;
+        }
+    </style>
+</head>
+<body>
+
+    <h1>NEON KALEIDOSCOPE</h1>
+    <p class="signature">Modified by cipollinaaaaa</p>
+    
+    <div class="controls">
+        <button id="clearBtn">Clear</button>
+        <button id="saveBtn"> Save Image</button>
+        <div class="slider-container">
+            <label for="brushSize">Size:</label>
+            <input type="range" id="brushSize" min="1" max="20" value="4">
+        </div>
+    </div>
+
+    <canvas id="kaleidoCanvas" width="700" height="700"></canvas>
+    
+    <p class="info">Click and drag (or touch) to draw. Release to stop.</p>
+
+    <script>
+        const canvas = document.getElementById('kaleidoCanvas');
+        const ctx = canvas.getContext('2d');
+        const clearBtn = document.getElementById('clearBtn');
+        const saveBtn = document.getElementById('saveBtn');
+        const brushSlider = document.getElementById('brushSize');
+
+        const WIDTH = canvas.width;
+        const HEIGHT = canvas.height;
+        const CENTER_X = WIDTH / 2;
+        const CENTER_Y = HEIGHT / 2;
+
+        let isDrawing = false;
+        let lastX = 0;
+        let lastY = 0;
+        let hue = 0;
+
+        ctx.fillStyle = '#050510';
+        ctx.fillRect(0, 0, WIDTH, HEIGHT);
+
+        function getSymmetricPoints(x, y) {
+            const dx = x - CENTER_X;
+            const dy = y - CENTER_Y;
+            return [
+                [CENTER_X + dx, CENTER_Y + dy],
+                [CENTER_X - dx, CENTER_Y + dy],
+                [CENTER_X + dx, CENTER_Y - dy],
+                [CENTER_X - dx, CENTER_Y - dy],
+                [CENTER_X + dy, CENTER_Y + dx],
+                [CENTER_X - dy, CENTER_Y + dx],
+                [CENTER_X + dy, CENTER_Y - dx],
+                [CENTER_X - dy, CENTER_Y - dx]
+            ];
+        }
+
+        function drawSegment(x1, y1, x2, y2) {
+            const startPoints = getSymmetricPoints(x1, y1);
+            const endPoints = getSymmetricPoints(x2, y2);
+            const size = parseInt(brushSlider.value);
+
+            ctx.strokeStyle = `hsl(${hue % 360}, 100%, 60%)`;
+            ctx.lineWidth = size;
+            ctx.lineCap = 'round';
+            ctx.lineJoin = 'round';
+            
+            ctx.shadowBlur = 10;
+            ctx.shadowColor = `hsl(${hue % 360}, 100%, 60%)`;
+
+            ctx.beginPath();
+            for (let i = 0; i < 8; i++) {
+                ctx.moveTo(startPoints[i][0], startPoints[i][1]);
+                ctx.lineTo(endPoints[i][0], endPoints[i][1]);
+            }
+            ctx.stroke();
+            
+            ctx.shadowBlur = 0;
+            hue += 1.5;
+        }
+
+        function getCoords(e) {
+            const rect = canvas.getBoundingClientRect();
+            const clientX = e.touches ? e.touches[0].clientX : e.clientX;
+            const clientY = e.touches ? e.touches[0].clientY : e.clientY;
+            return {
+                x: (clientX - rect.left) * (WIDTH / rect.width),
+                y: (clientY - rect.top) * (HEIGHT / rect.height)
+            };
+        }
+
+        canvas.addEventListener('mousedown', (e) => {
+            isDrawing = true;
+            const coords = getCoords(e);
+            lastX = coords.x;
+            lastY = coords.y;
+        });
+
+        canvas.addEventListener('mousemove', (e) => {
+            if (!isDrawing) return;
+            const coords = getCoords(e);
+            drawSegment(lastX, lastY, coords.x, coords.y);
+            lastX = coords.x;
+            lastY = coords.y;
+        });
+
+        canvas.addEventListener('mouseup', () => isDrawing = false);
+        canvas.addEventListener('mouseout', () => isDrawing = false);
+
+        canvas.addEventListener('touchstart', (e) => {
+            e.preventDefault();
+            isDrawing = true;
+            const coords = getCoords(e);
+            lastX = coords.x;
+            lastY = coords.y;
+        }, { passive: false });
+
+        canvas.addEventListener('touchmove', (e) => {
+            e.preventDefault();
+            if (!isDrawing) return;
+            const coords = getCoords(e);
+            drawSegment(lastX, lastY, coords.x, coords.y);
+            lastX = coords.x;
+            lastY = coords.y;
+        }, { passive: false });
+
+        canvas.addEventListener('touchend', () => isDrawing = false);
+
+        clearBtn.addEventListener('click', () => {
+            ctx.fillStyle = '#050510';
+            ctx.fillRect(0, 0, WIDTH, HEIGHT);
+            hue = 0;
+        });
+
+        // --- NUEVA FUNCIÓN PARA GUARDAR ---
+        saveBtn.addEventListener('click', () => {
+            // Crea un enlace temporal
+            const link = document.createElement('a');
+            link.download = 'kaleidoscope_cipollinaaaaa.png'; // Nombre del archivo
+            link.href = canvas.toDataURL('image/png'); // Convierte el canvas a imagen
+            link.click(); // Simula el clic para descargar
+        });
+    </script>
+</body>
+</html>
